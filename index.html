@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creative Thumbnail Studio</title>
+    <style>
+        :root { --primary: #6366f1; --accent: #ec4899; --dark: #1e293b; }
+        body { font-family: 'Inter', sans-serif; background: #f8fafc; color: var(--dark); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 1000px; background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        .grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        
+        video { width: 100%; border-radius: 12px; border: 2px solid #e2e8f0; background: #000; }
+        .panel { padding: 20px; background: #f1f5f9; border-radius: 15px; }
+        
+        label { font-weight: 600; font-size: 14px; display: block; margin-bottom: 8px; color: #475569; }
+        input, select { width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box; }
+        
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+        button { flex: 1; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-accent { background: var(--accent); color: white; }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        #previewContainer { margin-top: 20px; text-align: center; }
+        #previewCanvas { max-width: 100%; border-radius: 10px; box-shadow: 0 8px 20px rgba(0,0,0,0.15); display: none; }
+        #downloadBtn { background: #22c55e; color: white; margin-top: 15px; width: 100%; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h1 style="margin-top:0;">✨ Creative Thumbnail Studio</h1>
+    
+    <div class="grid">
+        <div>
+            <label>Upload Video</label>
+            <input type="file" id="videoUpload" accept="video/*">
+            <video id="videoPlayer" controls></video>
+            <p style="font-size: 12px; color: #64748b;">Pause the video on the frame you want to capture.</p>
+        </div>
+
+        <div class="panel">
+            <label>1. Thumbnail Text</label>
+            <input type="text" id="thumbText" placeholder="Enter headline...">
+            
+            <label>2. Aspect Ratio</label>
+            <select id="aspectRatio">
+                <option value="16/9">YouTube (16:9)</option>
+                <option value="9/16">Reels/TikTok (9:16)</option>
+                <option value="1/1">Square (1:1)</option>
+            </select>
+
+            <label>3. Add Effects</label>
+            <div class="btn-group">
+                <button class="btn-primary" onclick="generate('none')">Clean</button>
+                <button class="btn-accent" onclick="generate('paper')">Paper Cut</button>
+                <button class="btn-primary" style="background:#f59e0b;" onclick="generate('doodle')">Doodle</button>
+            </div>
+            
+            <div id="previewContainer">
+                <canvas id="previewCanvas"></canvas>
+                <button id="downloadBtn" onclick="download()">Download Thumbnail</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const video = document.getElementById('videoPlayer');
+    const canvas = document.getElementById('previewCanvas');
+    const ctx = canvas.getContext('2d');
+
+    document.getElementById('videoUpload').onchange = function(e) {
+        const file = e.target.files[0];
+        video.src = URL.createObjectURL(file);
+    };
+
+    function generate(style) {
+        const ratioArr = document.getElementById('aspectRatio').value.split('/');
+        const ratio = ratioArr[0] / ratioArr[1];
+        
+        // Setting high resolution
+        canvas.width = 1280;
+        canvas.height = 1280 / ratio;
+
+        // 1. Draw Video Frame (Enhanced)
+        ctx.filter = "contrast(1.1) saturate(1.2)";
+        const videoRatio = video.videoWidth / video.videoHeight;
+        let drawW, drawH, offsetLines = 0;
+
+        // Fill cover logic
+        if (videoRatio > ratio) {
+            drawH = canvas.height;
+            drawW = canvas.height * videoRatio;
+        } else {
+            drawW = canvas.width;
+            drawH = canvas.width / videoRatio;
+        }
+        ctx.drawImage(video, (canvas.width - drawW)/2, (canvas.height - drawH)/2, drawW, drawH);
+
+        // 2. Apply Themes
+        ctx.filter = "none";
+        if (style === 'paper') {
+            ctx.strokeStyle = "white";
+            ctx.lineWidth = 20;
+            ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+            ctx.shadowColor = "rgba(0,0,0,0.5)";
+            ctx.shadowBlur = 15;
+            ctx.strokeRect(25, 25, canvas.width - 50, canvas.height - 50);
+        } else if (style === 'doodle') {
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(50, 50); ctx.lineTo(150, 40); ctx.lineTo(100, 100);
+            ctx.stroke();
+            ctx.setLineDash([15, 15]);
+            ctx.strokeRect(40, 40, canvas.width-80, canvas.height-80);
+            ctx.setLineDash([]);
+        }
+
+        // 3. Add Text
+        const text = document.getElementById('thumbText').value.toUpperCase();
+        if (text) {
+            ctx.shadowColor = "black";
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = "white";
+            ctx.font = "bold 80px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(text, canvas.width / 2, canvas.height - 100);
+        }
+
+        canvas.style.display = 'block';
+        document.getElementById('downloadBtn').style.display = 'block';
+    }
+
+    function download() {
+        const link = document.createElement('a');
+        link.download = 'my-custom-thumbnail.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    }
+</script>
+
+</body>
+</html>
